@@ -23,10 +23,16 @@ const ddayRoutes = require('./routes/ddays');
 const app = express();
 const server = http.createServer(app);
 
+// Helper to sanitize URL
+const getClientUrl = () => {
+    const url = process.env.CLIENT_URL || 'http://localhost:3000';
+    return url.replace(/\/+$/, ''); // specific fix for Vercel trailing slash issues
+};
+
 // Initialize Socket.IO
 const io = new Server(server, {
     cors: {
-        origin: process.env.CLIENT_URL || 'http://localhost:3000',
+        origin: getClientUrl(),
         methods: ['GET', 'POST'],
         credentials: true
     }
@@ -37,7 +43,7 @@ connectDB();
 
 // Middleware
 app.use(cors({
-    origin: process.env.CLIENT_URL || 'http://localhost:3000',
+    origin: getClientUrl(),
     credentials: true
 }));
 app.use(express.json());

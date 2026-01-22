@@ -317,37 +317,60 @@ const setupSocket = (io) => {
             }
         });
 
-        // Get group status (who's studying)
+        // Get group status (who is online and what are they doing)
         socket.on('getGroupStatus', async (groupId) => {
-            const studyingUsers = [];
+            const onlineMembers = [];
 
-            // We need to fetch accumulated time for everyone currently studying to give a high-fidelity sync
-            const StudySession = require('../models/StudySession');
-            const { startOfDay, endOfDay } = require('date-fns');
-            const now = new Date();
-            const start = startOfDay(now);
-            const end = endOfDay(now);
+            // Helper to get user details (could be optimized to batch fetch if needed, 
+            // but for now we trust activeUsers map has the IDs and we might need to fetch names if not stored)
+            // Actually, we need username/profilePic. activeUsers doesn't store them by default.
+            // We should probably fetch them from DB or trust the client to have them if we only send IDs.
+            // BETTER APPROACH: Fetch user details for the IDs found.
+            const User = require('../models/User');
+
+            const onlineUserIds = [];
 
             for (const [userId, userData] of activeUsers.entries()) {
-                if (userData.groupIds.includes(groupId) && userData.sessionData) {
-                    if (userData.privacy?.showStudyStatus !== false) {
+                if (userData.groupIds.includes(groupId)) {
+                    onlineUserIds.push(userId);
+                }
+            }
 
-                        // Recalculate accumulated seconds if not recently updated, or trust the one from sessionStarted
-                        // For maximum accuracy, let's just stick to the sessionData one or refresh it here
-                        studyingUsers.push({
-                            userId,
-                            sessionData: {
-                                ...userData.sessionData,
-                                subjectTitle: userData.privacy?.showSubjectName !== false ? userData.sessionData.subjectTitle : "Private Subject"
-                            }
-                        });
+            if (onlineUserIds.length > 0) {
+                try {
+                    const users = await User.find({ _id: { $in: onlineUserIds } }, 'username profilePic');
+                    const userMap = new Map(users.map(u => [u._id.toString(), u]));
+
+                    for (const userId of onlineUserIds) {
+                        const userData = activeUsers.get(userId);
+                        const userDb = userMap.get(userId);
+
+                        if (userData && userDb) {
+                            // Determine status
+                            let status = 'Online';
+                            if (userData.status === 'Idle') status = 'Idle';
+                            if (userData.sessionData) status = 'Studying';
+
+                            onlineMembers.push({
+                                userId,
+                                username: userDb.username,
+                                profilePic: userDb.profilePic,
+                                status, // 'Online', 'Idle', 'Studying'
+                                sessionData: userData.sessionData ? {
+                                    ...userData.sessionData,
+                                    subjectTitle: userData.privacy?.showSubjectName !== false ? userData.sessionData.subjectTitle : "Private Subject"
+                                } : null
+                            });
+                        }
                     }
+                } catch (err) {
+                    console.error('Error fetching online group members:', err);
                 }
             }
 
             socket.emit('groupStatus', {
                 groupId,
-                studyingUsers
+                onlineMembers // Renamed from studyingUsers to reflect broader scope
             });
         });
 

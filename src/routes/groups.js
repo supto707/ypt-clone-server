@@ -53,9 +53,11 @@ router.get('/search', protect, async (req, res) => {
 
         const groupsWithCounts = await Promise.all(groups.map(async (group) => {
             const memberCount = await GroupMember.countDocuments({ groupId: group._id });
+            const isMember = await GroupMember.exists({ groupId: group._id, userId: req.user._id });
             return {
                 ...group.toObject(),
-                memberCount
+                memberCount,
+                isMember: !!isMember
             };
         }));
 
