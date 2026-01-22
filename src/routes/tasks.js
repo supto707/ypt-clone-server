@@ -9,11 +9,11 @@ const { protect } = require('../middleware/auth');
 // @access  Private
 router.get('/', protect, async (req, res) => {
     try {
-        const { completed, subjectId, date } = req.query;
+        const { status, subjectId, date } = req.query;
         const filter = { userId: req.user._id };
 
-        if (completed !== undefined) {
-            filter.completed = completed === 'true';
+        if (status) {
+            filter.status = status;
         }
 
         if (subjectId) {
@@ -28,9 +28,27 @@ router.get('/', protect, async (req, res) => {
             filter.dueDate = { $gte: startOfDay, $lte: endOfDay };
         }
 
-        const tasks = await Task.find(filter)
+        let tasks = await Task.find(filter)
             .populate('subjectId', 'title color')
             .sort({ dueDate: 1, createdAt: -1 });
+
+        // Lazy migration: convert completed to status
+        const tasksToUpdate = [];
+        tasks = tasks.map(task => {
+            if (!task.status) {
+                // Migrate old completed field to new status field
+                task.status = task.completed ? 'done' : 'todo';
+                tasksToUpdate.push(task);
+            }
+            return task;
+        });
+
+        // Save migrated tasks in background
+        if (tasksToUpdate.length > 0) {
+            Promise.all(tasksToUpdate.map(t => t.save())).catch(err =>
+                console.error('Migration error:', err)
+            );
+        }
 
         res.json(tasks);
     } catch (error) {
@@ -51,14 +69,15 @@ router.post('/', [
             return res.status(400).json({ errors: errors.array() });
         }
 
-        const { title, subjectId, dueDate, priority } = req.body;
+        const { title, subjectId, dueDate, priority, status } = req.body;
 
         const task = await Task.create({
             userId: req.user._id,
             title,
             subjectId: subjectId || null,
             dueDate: dueDate || null,
-            priority: priority || 'medium'
+            priority: priority || 'medium',
+            status: status || 'todo'
         });
 
         const populatedTask = await Task.findById(task._id).populate('subjectId', 'title color');
@@ -80,7 +99,7 @@ router.put('/:id', protect, async (req, res) => {
         }
 
         task.title = req.body.title || task.title;
-        task.completed = req.body.completed !== undefined ? req.body.completed : task.completed;
+        task.status = req.body.status || task.status;
         task.dueDate = req.body.dueDate !== undefined ? req.body.dueDate : task.dueDate;
         task.priority = req.body.priority || task.priority;
         task.subjectId = req.body.subjectId !== undefined ? req.body.subjectId : task.subjectId;

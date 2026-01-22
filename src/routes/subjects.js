@@ -9,7 +9,11 @@ const { protect } = require('../middleware/auth');
 // @access  Private
 router.get('/', protect, async (req, res) => {
     try {
-        const subjects = await Subject.find({ userId: req.user._id }).sort({ createdAt: -1 });
+        const filter = { userId: req.user._id };
+        if (req.query.includeArchived !== 'true') {
+            filter.isArchived = { $ne: true };
+        }
+        const subjects = await Subject.find(filter).sort({ createdAt: -1 });
         res.json(subjects);
     } catch (error) {
         res.status(500).json({ message: error.message });
@@ -60,6 +64,9 @@ router.put('/:id', protect, async (req, res) => {
 
         subject.title = req.body.title || subject.title;
         subject.color = req.body.color || subject.color;
+        if (req.body.isArchived !== undefined) {
+            subject.isArchived = req.body.isArchived;
+        }
 
         const updatedSubject = await subject.save();
         res.json(updatedSubject);

@@ -306,7 +306,6 @@ const setupSocket = (io) => {
                 console.log(`User ${socket.userId} saved and sent message to group ${groupId}`);
             } catch (err) {
                 console.error('Failed to save group message:', err);
-                // Still broadcast even if save fails? Maybe better not to, but for UX:
                 io.to(`group:${groupId}`).emit('newGroupMessage', {
                     groupId,
                     userId: socket.userId,
@@ -314,6 +313,39 @@ const setupSocket = (io) => {
                     message,
                     timestamp: new Date()
                 });
+            }
+        });
+
+        // Typing indicator
+        socket.on('typing', (data) => {
+            const { groupId, isTyping, username } = data;
+            socket.to(`group:${groupId}`).emit('userTyping', {
+                userId: socket.userId,
+                username,
+                isTyping
+            });
+        });
+
+        // Admin Announcement
+        socket.on('adminAnnouncement', async (data) => {
+            const { groupId, message, type } = data;
+            try {
+                const GroupMember = require('../models/GroupMember');
+                const membership = await GroupMember.findOne({
+                    groupId,
+                    userId: socket.userId,
+                    role: 'leader'
+                });
+
+                if (membership) {
+                    io.to(`group:${groupId}`).emit('groupAnnouncement', {
+                        message,
+                        type: type || 'info',
+                        timestamp: new Date()
+                    });
+                }
+            } catch (error) {
+                console.error('Announcement error:', error);
             }
         });
 
@@ -367,6 +399,13 @@ const setupSocket = (io) => {
                     console.error('Error fetching online group members:', err);
                 }
             }
+
+            console.log(`[getGroupStatus] Sending status for group ${groupId}:`, onlineMembers.map(m => ({
+                userId: m.userId,
+                username: m.username,
+                status: m.status,
+                hasSessionData: !!m.sessionData
+            })));
 
             socket.emit('groupStatus', {
                 groupId,

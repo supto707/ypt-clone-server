@@ -49,8 +49,10 @@ router.put('/settings', protect, async (req, res) => {
             return res.status(404).json({ message: 'User not found' });
         }
 
+        const currentSettings = user.settings ? user.settings.toObject() : {};
+
         user.settings = {
-            ...user.settings,
+            ...currentSettings,
             ...req.body
         };
 

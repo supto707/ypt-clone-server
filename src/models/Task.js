@@ -24,7 +24,14 @@ const taskSchema = new mongoose.Schema({
     },
     completed: {
         type: Boolean,
-        default: false
+        default: false,
+        deprecated: true // Mark as deprecated
+    },
+    status: {
+        type: String,
+        enum: ['todo', 'in_progress', 'done'],
+        default: 'todo',
+        index: true
     },
     priority: {
         type: String,
@@ -36,7 +43,7 @@ const taskSchema = new mongoose.Schema({
 });
 
 // Index for efficient queries
-taskSchema.index({ userId: 1, completed: 1 });
+taskSchema.index({ userId: 1, status: 1 });
 taskSchema.index({ userId: 1, dueDate: 1 });
 
 const Task = mongoose.model('Task', taskSchema);

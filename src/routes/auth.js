@@ -52,6 +52,7 @@ router.post('/register', [
                 email: user.email,
                 timeZone: user.timeZone,
                 gradeLevel: user.gradeLevel,
+                settings: user.settings,
                 token: generateToken(user._id)
             });
         } else {
@@ -87,6 +88,7 @@ router.post('/login', [
                 email: user.email,
                 timeZone: user.timeZone,
                 gradeLevel: user.gradeLevel,
+                settings: user.settings,
                 token: generateToken(user._id)
             });
         } else {
@@ -113,6 +115,8 @@ router.get('/me', protect, async (req, res) => {
 // @desc    Social login (Google/GitHub)
 // @access  Public
 router.post('/social-login', async (req, res) => {
+    console.log('--- Social Login Request Received ---');
+    console.log('Body:', req.body);
     try {
         const { email, username, profilePic, socialId, provider } = req.body;
 
@@ -157,6 +161,7 @@ router.post('/social-login', async (req, res) => {
             username: user.username,
             email: user.email,
             profilePic: user.profilePic,
+            settings: user.settings,
             token: generateToken(user._id)
         });
     } catch (error) {

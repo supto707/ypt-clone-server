@@ -32,7 +32,9 @@ const getClientUrl = () => {
 // Initialize Socket.IO
 const io = new Server(server, {
     cors: {
-        origin: getClientUrl(),
+        origin: process.env.NODE_ENV === 'development'
+            ? [getClientUrl(), 'http://localhost:3000', 'http://127.0.0.1:3000']
+            : getClientUrl(),
         methods: ['GET', 'POST'],
         credentials: true
     }
@@ -42,10 +44,16 @@ const io = new Server(server, {
 connectDB();
 
 // Middleware
-app.use(cors({
-    origin: getClientUrl(),
-    credentials: true
-}));
+const corsOptions = {
+    origin: process.env.NODE_ENV === 'development'
+        ? [getClientUrl(), 'http://localhost:3000', 'http://127.0.0.1:3000']
+        : getClientUrl(),
+    credentials: true,
+    methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization']
+};
+
+app.use(cors(corsOptions));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 

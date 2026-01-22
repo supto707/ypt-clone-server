@@ -48,6 +48,7 @@ const userSchema = new mongoose.Schema({
         default: ''
     },
     settings: {
+        onboardingCompleted: { type: Boolean, default: false },
         focusModeEnabled: { type: Boolean, default: true },
         allowedSites: [String],
         dailyGoalMinutes: { type: Number, default: 120 },

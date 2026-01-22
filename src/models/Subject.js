@@ -18,6 +18,10 @@ const subjectSchema = new mongoose.Schema({
         required: true,
         default: '#3B82F6', // Default blue color
         match: [/^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$/, 'Please provide a valid hex color']
+    },
+    isArchived: {
+        type: Boolean,
+        default: false
     }
 }, {
     timestamps: true

@@ -33,6 +33,11 @@ const groupSchema = new mongoose.Schema({
     timeZone: {
         type: String,
         default: 'UTC'
+    },
+    inviteCode: {
+        type: String,
+        unique: true,
+        sparse: true
     }
 }, {
     timestamps: true
